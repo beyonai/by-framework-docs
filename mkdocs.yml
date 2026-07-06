@@ -76,6 +76,7 @@ nav:
       - guide/client-guide.md
       - guide/discovery-guide.md
       - guide/deployment.md
+      - guide/redis-cluster-migration.md
   - 架构:
       - architecture/index.md
       - architecture/overview.md
