@@ -71,6 +71,15 @@ mvn exec:java -Dexec.mainClass="com.beyonai.byframework.samples.examples.SendMes
 
 > **注意**: 如果遇到鉴权超时，请检查 Redis `username` 和 `password` 是否与本地环境匹配或建议保持为空。
 
+### Redis 单机 / Cluster 模式
+
+两个模块默认都连接单机 Redis（`gateway.redis.*` 配置）。如需改连 Redis Cluster，在对应的
+`gateway-config.properties` 中设置 `REDIS_MODE=cluster` + `REDIS_CLUSTER_NODES` +
+`REDIS_KEY_SCHEMA_VERSION=v2`（文件中有注释示例）即可，两个模块都无需改动 Java 代码：
+`java-se-samples` 全部示例统一走 `RedisClient.getInstance()`，`springboot-samples` 的
+`GatewayDiscoveryConfiguration` 同样按 `REDIS_MODE` 自动选择单机/集群连接。详见
+`by-framework-java` 主仓库 README 的 "Redis Cluster mode" 一节。
+
 ---
 
 ## 3. 高级服务发现特性示例 (New)
