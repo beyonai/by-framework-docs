@@ -5,6 +5,7 @@ import sys
 import logging
 from dotenv import load_dotenv
 from by_framework.core.discovery import ServiceRegistry
+from by_framework.common.config import RedisConfig
 from by_framework.common.redis_client import init_redis
 
 # 配置日志格式
@@ -24,23 +25,25 @@ else:
 
 async def run_provider():
     """运行服务提供者示例。"""
-    # 2. 从环境变量读取 Redis 配置
-    redis_host = os.getenv("REDIS_HOST", "localhost")
-    redis_port = int(os.getenv("REDIS_PORT", 6379))
-    redis_db = int(os.getenv("REDIS_DB", 0))
-    redis_password = os.getenv("REDIS_PASSWORD")
-    redis_username = os.getenv("REDIS_USERNAME")
-
-    logger.info(f"正在连接 Redis: {redis_host}:{redis_port} (DB: {redis_db}, 用户: {redis_username or 'default'}, 密码已设置: {'Yes' if redis_password else 'No'})")
+    # 2. 交给 RedisConfig.from_env() 统一识别 standalone / cluster 部署形态：
+    #    - REDIS_HOST/REDIS_PORT/REDIS_DB/REDIS_PASSWORD/REDIS_USERNAME -> standalone（默认）
+    #    - REDIS_CLUSTER_HOST（或 REDIS_MODE=cluster + REDIS_CLUSTER_NODES）-> cluster，
+    #      此时还需要 REDIS_KEY_SCHEMA_VERSION=v2（否则 init_redis 会在启动时 fail-fast）
+    #    直接传 host=/port=/db= 字面量会完全跳过这层判定，永远只能连单机 Redis。
+    redis_config = RedisConfig.from_env()
+    target = (
+        redis_config.cluster_nodes
+        if redis_config.mode == "cluster"
+        else f"{redis_config.host}:{redis_config.port}"
+    )
+    logger.info(
+        f"正在连接 Redis: mode={redis_config.mode} target={target} "
+        f"(DB: {redis_config.db}, 用户: {redis_config.username or 'default'}, "
+        f"密码已设置: {'Yes' if redis_config.password else 'No'})"
+    )
 
     # 3. 初始化全局单例
-    init_redis(
-        host=redis_host,
-        port=redis_port,
-        db=redis_db,
-        password=redis_password or None,
-        username=redis_username or None
-    )
+    init_redis(config=redis_config)
 
     # 4. 初始化注册中心
     registry = ServiceRegistry()

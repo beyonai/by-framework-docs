@@ -5,6 +5,7 @@ import signal
 
 from dotenv import load_dotenv
 
+from by_framework.common.config import RedisConfig
 from by_framework.common.redis_client import init_redis
 from by_framework.core.discovery import ServiceRegistry
 
@@ -24,19 +25,10 @@ else:
 
 async def run_provider_register_only() -> None:
     """Register a service instance without starting a heartbeat loop."""
-    redis_host = os.getenv("REDIS_HOST", "localhost")
-    redis_port = int(os.getenv("REDIS_PORT", 6379))
-    redis_db = int(os.getenv("REDIS_DB", 0))
-    redis_password = os.getenv("REDIS_PASSWORD")
-    redis_username = os.getenv("REDIS_USERNAME")
-
-    init_redis(
-        host=redis_host,
-        port=redis_port,
-        db=redis_db,
-        password=redis_password or None,
-        username=redis_username or None,
-    )
+    # 交给 RedisConfig.from_env() 统一识别 standalone / cluster 部署形态（见
+    # provider_example.py 顶部注释）；直接传 host=/port=/db= 字面量会跳过
+    # 这层判定，永远只能连单机 Redis。
+    init_redis(config=RedisConfig.from_env())
 
     registry = ServiceRegistry()
     service_name = os.getenv("SERVICE_NAME", "demo-service")
