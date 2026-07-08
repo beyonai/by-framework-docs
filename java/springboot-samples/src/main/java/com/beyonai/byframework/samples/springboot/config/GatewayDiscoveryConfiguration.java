@@ -27,8 +27,9 @@ import java.util.Map;
  * 解决方法：通过 RedisClient.init(RedisConnectionConfig) 强制重新初始化。
  * 3. 灵活网络配置：引入 gateway.discovery.host 支持手动指定注册 Host，适配 Docker/NAT 环境。
  * 4. 兼容单机/集群 Redis：默认仍读取 gateway.redis.* 走单机模式；设置
- *    REDIS_MODE=cluster（+ REDIS_CLUSTER_NODES、REDIS_KEY_SCHEMA_VERSION=v2）
- *    即可切换到 Redis Cluster，无需修改代码。
+ *    REDIS_CLUSTER_HOST（+ REDIS_KEY_SCHEMA_VERSION=v2）即可切换到 Redis
+ *    Cluster，无需再单独设置 REDIS_MODE=cluster；旧的
+ *    REDIS_MODE=cluster + REDIS_CLUSTER_NODES 组合依然可用。
  */
 @Slf4j
 @Configuration
@@ -54,10 +55,11 @@ public class GatewayDiscoveryConfiguration implements ApplicationListener<Servle
      * 特别注意：这里调用 RedisClient.init(RedisConnectionConfig) 而非 getInstance()，
      * 以确保在 DevTools 环境下重启时重置连接池。
      *
-     * <p>REDIS_MODE/REDIS_CLUSTER_NODES/REDIS_KEY_SCHEMA_VERSION 走 SDK 统一的
-     * RedisConnectionConfig.fromEnv() 解析；gateway.redis.* 仍是单机模式下
-     * host/port/db/用户名/密码/超时的既有配置来源，两者互不冲突——只有显式设置
-     * REDIS_MODE=cluster 才会切换到集群模式，默认行为不变。
+     * <p>REDIS_MODE/REDIS_CLUSTER_HOST/REDIS_CLUSTER_NODES/REDIS_KEY_SCHEMA_VERSION
+     * 走 SDK 统一的 RedisConnectionConfig.fromEnv() 解析；gateway.redis.* 仍是
+     * 单机模式下 host/port/db/用户名/密码/超时的既有配置来源，两者互不冲突——
+     * 只有显式设置 REDIS_MODE=cluster，或者配置了 REDIS_CLUSTER_HOST，才会
+     * 切换到集群模式，默认行为不变。
      */
     @Bean(destroyMethod = "close")
     public RedisClient redisClient() {

@@ -26,6 +26,7 @@ members = [
     "python/workers/langgraph-native-trace-worker",    
     "python/workers/route-policy-worker",
     "python/workers/trace-demo-worker",
+    "python/workers/redis-compat-worker",
     "python/discovery",
     "python/plugins",
     "python/manager"
