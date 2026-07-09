@@ -22,6 +22,53 @@ mindmap
       ["支持批量读取"]
 ```
 
+## Key Schema 版本：v1 / v2（单机 / 集群兼容） {: #key-schema-v1-v2 }
+
+本页下面「完整 Redis Key 参考」列出的 key 都是**默认的 v1 格式**——不带任何 Redis Cluster hash tag，只在单机 Redis
+下保证正确。切到 Redis Cluster 部署（参见[部署指南 · 集群部署](../guide/deployment.md#cluster-deployment)）时，SDK 会切换成
+**v2 格式**：给同一实体（如同一个 `session_id` / `worker_id` / `trace_id`）下的相关 key 统一加上
+[hash tag](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#hash-tags)，保证它们落在同一个
+slot，多 key 操作（`MULTI/EXEC`、Lua 脚本等）才不会触发 `CROSSSLOT` 错误。
+
+### 为什么 v1 格式在 Cluster 下会出问题
+
+Redis Cluster 把 keyspace 切成 16384 个 slot，一条命令只能在一个 slot 上运行；跨 slot 的多 key 事务会被直接拒绝。
+v1 格式的 key（比如 `byai_gateway:registry:worker:online:{worker_id}`，这里的花括号只是本文档用来表示"实际值填在这里"
+的占位符写法，不是 Redis key 里的字面字符）落在哪个 slot 完全由 key 的完整字符串哈希决定，同一个 worker 下的多个
+相关 key（在线租约、执行记录、心跳统计……）大概率会散落在不同 slot 上。只要业务代码里有把它们放进同一个 pipeline /
+事务的路径，就会在 Cluster 下报 `CROSSSLOT Keys in request don't hash to the same slot`。
+
+### v2 格式：用 hash tag 把同一实体的 key 锁进同一个 slot
+
+v2 格式给 key 加上统一前缀 `byai_gateway:v2:`，并且给"同一实体"（same-entity）分组的 key 用 `{ }` 包住共同的 ID 部分——
+Redis 计算 slot 时只看花括号里的内容，两个 key 只要花括号内容相同就必定落在同一个 slot。以 `worker_online_lease` 为例：
+
+| Key Schema | 实际 key（`worker_id="worker-07"`） |
+|---|---|
+| v1（默认） | `byai_gateway:registry:worker:online:worker-07` |
+| v2（Cluster） | `byai_gateway:v2:registry:worker:{worker-07}:online` |
+
+三语言的 key 工厂方法（Python `RedisKeys.*` / TS `QueueNames.*`、`RegistryKeys.*` / Java `Constants.*`）内部已经把这条
+拼装规则统一收口，业务代码永远不应该手写字面量拼 Redis key——一是容易在两种 schema 下漏加/错加 hash tag，二是升级到
+v2 之后手写的字面量会一直指向旧的 v1 key，SDK 实际写入的是 v2 key，读永远读到空数据且不会报错，非常难排查。
+
+### 不是所有 key 都需要 hash tag
+
+只有"同一实体下有多个相关 key、且确实存在把它们放进同一个 pipeline/事务的代码路径"才需要 hash tag（上表归类为
+same-entity）；只有一个变量维度、从不与其他 key 组合操作的 key（single-key，比如 `agent_type` 控制流）在 v2 下只加统一
+前缀，不需要额外的花括号分组。判断某个自定义 key 要不要加 hash tag，看的是"它会不会和别的 key 一起出现在同一次
+`MULTI/EXEC` 或 Lua 脚本里"，而不是"它属于哪个功能域"。
+
+### 如何启用
+
+设置 `REDIS_CLUSTER_HOST` 即可——SDK 会同时把部署形态切到 `cluster`、把 key schema 切到 `v2`，不需要分别配置。
+如果只是想在单机部署下先验证 v2 key 格式本身是否有问题（不切集群），可以单独显式设置 `REDIS_KEY_SCHEMA_VERSION=v2`。
+详见[部署指南 · 集群部署](../guide/deployment.md#cluster-deployment)。
+
+!!! warning "v1 → v2 是唯一涉及存量数据的破坏性变更"
+    v2 格式落地后，同一批 key 的物理名字全部改变，旧 key 下的历史数据在新代码里读不到。多数 key 带 TTL，
+    部署新版本后旧 key 自然过期即可；只有极少数无 TTL 的 key 需要一次性迁移脚本。升级前务必先在测试环境走一遍完整流程。
+
 ## 完整 Redis Key 参考
 
 ### Stream Keys（消息队列）
