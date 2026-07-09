@@ -60,6 +60,7 @@ classDiagram
         +executionId: string
         +workerId: string
         +reason: string
+        +requestedBy: string
         +cancelMode: string
     }
 
@@ -67,6 +68,11 @@ classDiagram
     GatewayCommand <|-- ResumeCommand
     GatewayCommand <|-- CancelTaskCommand
 ```
+
+!!! note "ReloadPluginsCommand 目前只有 Python 实现"
+    Python SDK 还额外有一个 `ReloadPluginsCommand`（`reload_id` + `reason` 字段），用于触发插件热重载，
+    通过独立的 `byai_gateway:plugin_reload:{reload_id}:ack` 流回报结果。Java / TypeScript 目前没有实现这个命令，
+    这里不把它列进上面的类图，避免造成"三语言都支持"的误解。
 
 ### AskAgentCommand
 

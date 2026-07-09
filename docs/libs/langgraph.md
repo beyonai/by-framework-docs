@@ -27,7 +27,7 @@ by-framework 与 LangGraph 集成的核心在于处理**异步挂起**。当 Age
     from by_framework_langgraph import LangGraphWorker
 
     class MyAgent(LangGraphWorker):
-        def create_graph(self, state):
+        def build_graph(self, context, command):
             # ...
             # 挂起执行
             result = interrupt("Waiting for user input")
@@ -59,11 +59,17 @@ by-framework 与 LangGraph 集成的核心在于处理**异步挂起**。当 Age
         def get_agent_types(self):
             return ["my_langgraph_agent"]
 
-        def create_graph(self, state: AgentState):
+        def build_graph(self, context, command):
             graph = StateGraph(AgentState)
             # 添加节点和逻辑...
-            return graph.compile()
+            return graph.compile(checkpointer=self.get_checkpointer())
     ```
+
+    `build_graph(context, command)` 在每次 `process_command` 调用时都会被调用一次；`context` 是当前
+    `AgentContext`，`command` 是收到的命令（`AskAgentCommand` 或 `ResumeCommand`）。如果需要跨多次调用维持
+    interrupt/resume 状态，图必须带上 checkpointer——默认的 `get_checkpointer()` 返回内存态的
+    `MemorySaver`（不持久化），生产环境建议覆盖这个方法接入持久化 checkpointer（比如
+    `langgraph-checkpoint-postgres`）。
 
 === "TypeScript"
 

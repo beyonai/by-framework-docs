@@ -139,7 +139,7 @@ A: 使用 `context.askUser()` 挂起任务，等待用户回复：
     from by_framework.core.discovery import ServiceRegistry
 
     registry = ServiceRegistry(redis_client=redis)
-    await registry.register("my-service", "http://192.168.1.100:8080")
+    await registry.register("my-service", "192.168.1.100", 8080)
     ```
 
 === "Java"

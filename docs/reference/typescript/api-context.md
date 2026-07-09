@@ -12,10 +12,17 @@ TypeScript SDK 的 `AgentContext` 类提供 Agent 任务执行的运行时上下
 |------|------|------|
 | `sessionId` | `string` | 当前会话 ID |
 | `traceId` | `string` | 全局追踪 ID |
-| `messageId` | `string` | 当前消息 ID |
-| `currentMessageId` | `string` | 当前消息 ID（别名，同 `messageId`） |
-| `currentCommand` | `GatewayCommand \| undefined` | 当前正在执行的命令 |
+| `currentCommand` | `unknown` | 当前正在执行的命令（未指定具体类型，使用前需要自行类型断言） |
 | `pluginRegistry` | `PluginRegistry \| undefined` | 插件注册表引用 |
+
+!!! warning "没有 `messageId` / `currentMessageId` / `currentAgentType` 公开属性"
+    TypeScript 的 `AgentContext` 目前把当前消息 ID 和当前 Agent 类型存成了 `private readonly` 字段
+    （构造函数里的 `currentAgentType` / `currentMessageId` 参数），**没有对应的公开 getter**——这两个值只在
+    类内部（比如拼装 `emitChunk`/`emitState` 等事件时）使用，业务代码在 `processCommand` 里拿不到。这和
+    Python（`context.current_agent_id` 是公开属性）、Java（`context.getCurrentAgentType()` /
+    `context.getCurrentMessageId()` 是公开方法）不对称，是 TypeScript SDK 当前的一个已知缺口，如果你的
+    业务逻辑需要这两个值，目前只能自己在 `processCommand(command, context)` 的 `command` 参数里找
+    （具体字段取决于命令类型，比如 `AskAgentCommand.header.messageId`）。
 
 ---
 

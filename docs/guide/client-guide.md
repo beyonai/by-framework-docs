@@ -96,7 +96,10 @@
 ### Agent Type 模式（默认）
 
 - 根据 `target_agent_type` 写入 agent type stream
-- 在 `require_online_worker=True` 时验证是否存在在线 worker
+- 按 `route_policy` 决定是否要求存在在线 worker（Python/Java 用 `route_policy` 枚举，默认
+  `FAIL_FAST`——没有在线 worker 时直接拒绝发送；TypeScript 目前公开的还是较早版本的
+  `requireOnlineWorker: boolean` 参数，语义等价于 `route_policy` 的 `FAIL_FAST`/`SEND_ANYWAY` 两档，
+  内部会转换成同样的 `route_policy` 协议字段）
 - 实际由哪个 worker 消费是在消费者真正读到消息时才确定的
 
 ### Direct Worker 模式
@@ -124,9 +127,19 @@
         extra_payload: Optional[dict] = None,
         metadata: Optional[dict] = None,
         target_worker_id: Optional[str] = None,
-        require_online_worker: bool = True,
+        route_policy: str = RoutePolicy.FAIL_FAST,  # FAIL_FAST / SEND_ANYWAY / WAKE_AND_WAIT / WAKE_AND_QUEUE / QUEUE_ONLY
+        availability_timeout_ms: int = 30000,
+        region: Optional[str] = None,
+        priority: int = 0,
     ) -> SendMessageResponse:
-        """发送消息，返回响应对象"""
+        """发送消息，返回响应对象。
+
+        route_policy 取代了旧版的 require_online_worker: bool 参数——
+        FAIL_FAST（默认）大致对应旧版 require_online_worker=True 的语义
+        （没有在线 worker 时直接拒绝），SEND_ANYWAY 对应 False；其余三个值
+        （WAKE_AND_WAIT / WAKE_AND_QUEUE / QUEUE_ONLY）是旧版没有的新能力，
+        用于配合唤醒控制器处理"当前无在线 worker，但可以唤醒或排队等待"的场景。
+        """
 
     async def cancel_task(
         self,

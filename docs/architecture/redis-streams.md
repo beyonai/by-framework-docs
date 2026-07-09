@@ -84,19 +84,30 @@ same-entity）；只有一个变量维度、从不与其他 key 组合操作的 
 | Key 模式 | 类型 | 用途 |
 |----------|------|------|
 | `byai_gateway:registry:workers` | Set | 所有已知 Worker ID 集合 |
-| `byai_gateway:registry:worker:online:{worker_id}` | String | Worker 在线租约（TTL 15s） |
+| `byai_gateway:registry:worker:online:{worker_id}` | String | Worker 在线租约（TTL：Python 30s，Java / TypeScript 15s —— 三语言常量当前不一致，见下方提示） |
 | `byai_gateway:registry:worker:lock:{worker_id}` | String | Worker 启动互斥锁（TTL 60s） |
 | `byai_gateway:registry:worker:agent_types:{worker_id}` | Set | Worker 声明的 Agent type 集合 |
 | `byai_gateway:registry:agent_type:workers:{agent_type}` | Set | Agent type 的成员 Worker 集合 |
+| `byai_gateway:registry:worker:status:{worker_id}` | String | Worker 当前状态 |
+| `byai_gateway:registry:worker:admin:{worker_id}` | Hash | WorkerManager 管理的生命周期状态（`lifecycle`/`reason`/`updated_at`），无 TTL |
+
+!!! warning "Worker 在线租约 TTL 三语言不一致"
+    Python 的 `WORKER_DEFAULT_LEASE_TTL_SECONDS` 是 `30`，Java / TypeScript 都是 `15`，而三者的心跳间隔
+    （`WORKER_DEFAULT_HEARTBEAT_INTERVAL_SECONDS`）统一是 `5`——也就是说 Python worker 要连续错过 6 次
+    心跳才会被判定离线，Java / TypeScript worker 只需错过 3 次。这看起来更像历史遗留的实现漂移，而不是
+    有意为之的设计差异，混部场景下需要注意这个差异带来的离线判定时间不一致。
 
 ### Execution Keys（执行追踪）
 
+执行记录**不是**存成独立的顶层 key，而是作为 Hash 字段挂在会话级聚合注册表和 Worker 级 ZSET 下：
+
 | Key 模式 | 类型 | 用途 |
 |----------|------|------|
-| `byai_gateway:session:{session_id}:registry` | Hash | 会话级聚合注册表 |
-| `byai_gateway:registry:execution:detail:{execution_id}` | Hash | 单次执行详情 |
-| `byai_gateway:registry:execution:by_message:{message_id}` | String | 消息 ID → 执行 ID 映射 |
-| `byai_gateway:registry:session:executions:{session_id}` | Set | 会话下所有执行 ID |
+| `byai_gateway:session:{session_id}:registry` | Hash | 会话级聚合注册表；内部按字段前缀细分两类数据：`exec:{execution_id}` 字段存单次执行详情（JSON），`msg_map:{message_id}` 字段存消息 ID → 执行 ID 的映射 |
+| `byai_gateway:registry:worker:executions:{worker_id}` | Sorted Set | Worker 处理过的执行 ID，score 为更新时间 |
+| `byai_gateway:registry:worker:active_execution_index:{worker_id}` | Sorted Set | Worker 当前活跃（未终态）执行 ID，score 为更新时间 |
+| `byai_gateway:registry:worker:active_snapshots:{worker_id}` | Hash | 活跃执行 ID → 轻量快照 |
+| `byai_gateway:registry:worker:history_snapshots:{worker_id}` | Hash | 历史执行 ID → 轻量快照 |
 
 ### Task Group Keys（任务组）
 

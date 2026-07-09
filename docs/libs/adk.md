@@ -146,12 +146,15 @@ GatewayWorker              (by_framework)
 | `get_agent_types()` | 返回此 Worker 能处理的 Agent 类型列表 |
 | `build_agent(context, command)` | **核心方法**。根据上下文和命令动态构建并返回 `LlmAgent` 实例 |
 
-### 可选覆盖的方法
+### 可选覆盖的属性
 
-| 方法 | 默认行为 | 说明 |
+| 属性 | 默认行为 | 说明 |
 |------|---------|------|
-| `get_model()` | 使用 `build_agent` 返回的 Agent 的 model | 自定义模型配置 |
-| `get_session_service()` | `InMemorySessionService` | 自定义 Session 存储（可替换为 Redis/Postgres 后端） |
+| `app_name` | 固定返回 `"by_framework_adk_app"` | ADK 内部创建 / 查询 Session 时使用的 app 标识，可覆盖成自定义值 |
+
+当前版本的 `AdkWorker` 没有 `get_model()` / `get_session_service()` 这类可覆盖方法——Session 服务固定是
+`InMemorySessionService`（在 `__init__` 里创建，不可替换），模型配置由 `build_agent()` 返回的 `LlmAgent`
+实例自己决定。
 
 ### process_command 流程
 

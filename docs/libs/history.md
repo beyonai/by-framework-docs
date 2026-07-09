@@ -29,31 +29,36 @@ Agent 的对话历史管理对于长对话和上下文一致性至关重要。by
 
 ## 使用方法
 
-在 Worker 初始化时指定历史记录处理器：
+历史存储后端不是在 Worker 类里覆盖方法指定的，而是通过 `HistoryManager` 全局注册一次（`run_worker()` 也提供了
+一个等价的快捷参数）：
 
 === "Python"
 
     ```python
-    from by_framework_history_postgres import PostgresHistoryProvider
+    from by_framework_history_postgres import PostgresHistoryBackend
+    from by_framework.core.runtime.history import HistoryManager
 
-    class MyAgent(ByaiWorker):
-        def get_history_provider(self):
-            return PostgresHistoryProvider(dsn=os.getenv("DATABASE_URL"))
+    HistoryManager.set_default_backend(
+        PostgresHistoryBackend(dsn=os.getenv("DATABASE_URL"))
+    )
+
+    # 或者在启动 Worker 时直接传入，run_worker 内部会调用上面同样的注册逻辑：
+    # run_worker(worker_class=MyAgent, history_backend=PostgresHistoryBackend(dsn=...))
     ```
 
 === "Java"
 
     ```java
-    @Bean
-    public HistoryProvider postgresHistoryProvider() {
-        return new PostgresHistoryProvider(dataSource);
-    }
+    HistoryManager.setDefaultBackend(new PostgresHistoryBackend(dsn));
     ```
 
 ## 核心接口
 
-无论使用哪种后端，Agent 都可以通过 `context.history` 进行访问：
+无论使用哪种后端，都要继承 `BaseHistoryBackend`（Java 同名）并实现三个方法：
 
-- `load()`: 加载最近的会话记录。
-- `save()`: 保存新的消息或状态。
-- `clear()`: 清空会话历史。
+- `get_history(session_id, limit)` / `getHistory(...)`：加载最近的会话记录。
+- `save_message(session_id, message, ...)` / `saveMessage(...)`：保存新的消息。
+- `list_sessions()` / `listSessions()`：列出已有的会话。
+
+Worker 内部通过 `context.agent_runtime_state.session_manager.history` 访问当前生效的后端实例（`SDK` 内部使用，
+业务代码通常不需要直接调用，`context.emit_chunk`/`emit_state` 等方法会在流结束时自动触发历史持久化）。

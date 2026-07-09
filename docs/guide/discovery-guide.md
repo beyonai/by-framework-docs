@@ -20,8 +20,8 @@
     from by_framework.core.discovery import ServiceRegistry
 
     registry = ServiceRegistry(redis_client=redis)
-    await registry.register("my-service", "http://192.168.1.100:8080")
-    await registry.heartbeat("my-service", "http://192.168.1.100:8080")
+    await registry.register("my-service", "192.168.1.100", 8080)
+    # register() 内部会自动启动后台心跳循环，不需要（也没有）单独的 heartbeat() 方法
     ```
 
 === "Java"
@@ -58,7 +58,7 @@
     ```python
     from by_framework.core.discovery import DiscoveryClient
 
-    discovery = DiscoveryClient(redis_client=redis, cache_ttl=30)
+    discovery = DiscoveryClient(redis_client=redis, cache_interval=30)
     endpoints = await discovery.discover("my-service")
     # 返回可用的服务节点列表
     ```
@@ -90,14 +90,12 @@
     ```python
     from by_framework.util.discovery_http_client import DiscoveryHttpClient
 
-    http_client = DiscoveryHttpClient(
-        redis_client=redis,
-        service_name="api-service",
-        max_retries=3
-    )
+    # 构造函数接收一个已有的 DiscoveryClient 实例，不是 redis_client / service_name；
+    # service_name 是每次请求单独传入的（一个 DiscoveryHttpClient 可以调用多个服务）
+    http_client = DiscoveryHttpClient(discovery_client)
 
-    response = await http_client.get("/api/v1/users")
-    response = await http_client.post("/api/v1/users", json={"name": "test"})
+    response = await http_client.get("api-service", "/api/v1/users")
+    response = await http_client.post("api-service", "/api/v1/users", json={"name": "test"})
     ```
 
 === "Java"
@@ -105,12 +103,16 @@
     ```java
     import com.iwhaleai.byai.framework.util.http.DiscoveryHttpClient;
 
+    // 构造函数接收 DiscoveryClient + 底层 ByHttpClient（可传 null 使用默认实现）+ RetryConfig；
+    // serviceName 同样是每次请求单独传入的
     DiscoveryHttpClient httpClient = new DiscoveryHttpClient(
-        discoveryClient, "api-service", 3  // maxRetries
+        discoveryClient, null, RetryConfig.builder().build()
     );
 
-    HttpResponse response = httpClient.get("/api/v1/users");
-    HttpResponse response = httpClient.post("/api/v1/users", Map.of("name", "test"));
+    HttpResponse response = httpClient.get("api-service", "/api/v1/users", null, null).get();
+    HttpResponse response = httpClient.post(
+        "api-service", "/api/v1/users", null, Map.of("name", "test"), null
+    ).get();
     ```
 
 === "TypeScript"

@@ -116,7 +116,7 @@
 | Key | 类型 | 描述 |
 |-----|------|------|
 | `byai_gateway:registry:workers` | Set | 所有已知 Worker ID 集合 |
-| `byai_gateway:registry:worker:online:{worker_id}` | String | Worker 心跳租约，JSON 格式（含 ip_address / last_seen），TTL 15s |
+| `byai_gateway:registry:worker:online:{worker_id}` | String | Worker 心跳租约，JSON 格式（含 ip_address / last_seen）。TTL 目前三语言不一致：Python 30s，Java / TypeScript 15s |
 | `byai_gateway:registry:worker:lock:{worker_id}` | String | Worker 启动互斥锁（TTL 60s） |
 | `byai_gateway:registry:worker:agent_types:{worker_id}` | Set | Worker 声明的 Agent type 集合 |
 | `byai_gateway:registry:agent_type:workers:{agent_type}` | Set | Agent type 的成员 Worker 集合 |

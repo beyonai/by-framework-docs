@@ -32,7 +32,10 @@ async def send_message(
     extra_payload: Optional[Dict[str, Any]] = None,
     metadata: Optional[dict] = None,
     target_worker_id: Optional[str] = None,
-    require_online_worker: bool = True,
+    route_policy: str = RoutePolicy.FAIL_FAST,  # 取代旧版 require_online_worker: bool
+    availability_timeout_ms: int = 30000,
+    region: Optional[str] = None,
+    priority: int = 0,
 ) -> SendMessageResponse:
     """发送消息，返回响应对象"""
 ```

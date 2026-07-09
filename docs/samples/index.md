@@ -10,5 +10,5 @@
 - [多 Agent 协作](multi-agent.md) — callAgent 与 dispatchGroup 示例
 - [LangGraph 集成](langgraph.md) — LangGraph 工作流 Worker
 - [ADK 集成](../libs/adk.md) — Google ADK Agent 接入与 SSE 事件桥接
-- [服务发现](basic.md) — ServiceRegistry / DiscoveryClient 示例
-- [取消任务](basic.md) — cancelTask 用法示例
+- [服务发现](../guide/discovery-guide.md) — ServiceRegistry / DiscoveryClient / DiscoveryHttpClient 示例
+- [取消任务](../guide/client-guide.md) — cancelTask 用法示例

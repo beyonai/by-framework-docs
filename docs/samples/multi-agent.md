@@ -98,8 +98,11 @@
         }
 
         async processCommand(command: GatewayCommand, context: AgentContext) {
-            const text = String((command as AskAgentCommand).content);
-            const agentType = context.currentAgentType;
+            const askCommand = command as AskAgentCommand;
+            const text = String(askCommand.content);
+            // AgentContext 目前没有公开的 currentAgentType 属性（Python/Java 都有），
+            // 要拿到当前处理的是哪个 agent type，从命令的 header 里读
+            const agentType = askCommand.header.targetAgentType;
             let result: string;
 
             if (agentType.includes("poet")) {

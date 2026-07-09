@@ -37,6 +37,12 @@ classDiagram
         +onTaskComplete(context, result)
         +onTaskError(context, error)
         +onTaskCancel(context, command)
+        +onCallAgentStart(context, command)
+        +onCallAgentComplete(context, command, result)
+        +onCallAgentError(context, command, error)
+        +onAgentReturnStart(context, command, callbackCommand)
+        +onAgentReturnComplete(context, command, callbackCommand)
+        +onAgentReturnError(context, command, callbackCommand, error)
     }
 
     class PluginManifest {
@@ -79,6 +85,15 @@ classDiagram
     Plugin ..> AgentConfig : produces
     PluginRegistry o-- Plugin : manages
 ```
+
+!!! warning "Java Plugin 目前缺少 6 个 call-agent / agent-return 钩子"
+    上面类图里的 `onCallAgentStart` / `onCallAgentComplete` / `onCallAgentError` /
+    `onAgentReturnStart` / `onAgentReturnComplete` / `onAgentReturnError` 六个钩子（围绕
+    `context.callAgent()` 委派子任务、以及子任务通过 `ResumeCommand` 回调这两个时机触发）目前只在
+    Python 和 TypeScript 的 `Plugin` 基类里实现了，Java 的 `Plugin` 只有最基础的 6 个钩子
+    （`onWorkerStartup` / `onWorkerShutdown` / `onTaskStart` / `onTaskComplete` / `onTaskError` /
+    `onTaskCancel`），是一个已知的跨语言能力缺口。另外 Python 还单独有一个 `reload()` 钩子，用于配合
+    `ReloadPluginsCommand` 支持插件热重载，Java / TypeScript 都没有对应实现。
 
 ## 插件生命周期
 
