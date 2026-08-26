@@ -72,3 +72,8 @@ target/
 java/target/
 
 site
+# AOCI index files (local only)
+aoci.txt
+aoci.meta.txt
+aoci.code.txt
+.aoci/
